@@ -24,6 +24,22 @@ function classify(mime: string): "photo" | "video" | "document" | null {
   return null;
 }
 
+async function storeFile(familyId: string, file: File, storedName: string): Promise<string> {
+  // On Vercel, BLOB_READ_WRITE_TOKEN is set automatically once Blob storage is connected —
+  // upload there since Vercel's servers don't keep local disk files between requests.
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const { put } = await import("@vercel/blob");
+    const blob = await put(`${familyId}/${storedName}`, file, { access: "public" });
+    return blob.url;
+  }
+  // Locally (no Blob token), just write to disk as before, served via our access-controlled route.
+  const familyDir = path.join(process.cwd(), "storage", "media", familyId);
+  await mkdir(familyDir, { recursive: true });
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await writeFile(path.join(familyDir, storedName), buffer);
+  return `/api/media/${familyId}/${storedName}`;
+}
+
 export async function uploadMediaAction(_prev: unknown, formData: FormData) {
   const user = await requireUser();
   const familyId = String(formData.get("familyId"));
@@ -46,14 +62,7 @@ export async function uploadMediaAction(_prev: unknown, formData: FormData) {
 
   const ext = path.extname(file.name) || "";
   const storedName = `${nanoid(16)}${ext}`;
-  const familyDir = path.join(process.cwd(), "storage", "media", familyId);
-  await mkdir(familyDir, { recursive: true });
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(familyDir, storedName), buffer);
-
-  // URL served through our access-controlled route, not a public static path
-  const url = `/api/media/${familyId}/${storedName}`;
+  const url = await storeFile(familyId, file, storedName);
 
   const [record] = await db
     .insert(schema.media)

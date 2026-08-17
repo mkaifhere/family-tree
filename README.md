@@ -59,7 +59,33 @@ npm run start
 Run either with `npx tsx scripts/smoke-test.ts` / `npx tsx scripts/unit-test.ts` (they clean up
 after themselves).
 
-## Known simplifications (given this build environment had no external network access)
+## Deploying to Vercel (with Turso + Vercel Blob)
+
+This app runs locally with a local SQLite file and local disk storage — zero setup. For Vercel
+(which has no persistent disk), it automatically switches to two free hosted services when their
+environment variables are present:
+
+- **Turso** (hosted, SQLite-compatible database) — set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`
+- **Vercel Blob** (file storage) — set `BLOB_READ_WRITE_TOKEN` (Vercel sets this automatically once
+  you add the Blob storage integration from your project's Storage tab)
+
+No code changes needed to deploy — `src/db/index.ts` and `src/lib/actions/media.ts` check for these
+env vars and switch automatically. Steps:
+
+1. Create a free Turso database at https://turso.tech, grab its URL and an auth token.
+2. In your Vercel project settings → Environment Variables, add `TURSO_DATABASE_URL`,
+   `TURSO_AUTH_TOKEN`, and `SESSION_SECRET` (a long random string).
+3. In your Vercel project's **Storage** tab, add **Blob** storage — this sets
+   `BLOB_READ_WRITE_TOKEN` for you automatically.
+4. Run `npm run db:migrate` once **locally** with `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` set in
+   your local `.env`, to apply the schema to your new Turso database.
+5. Redeploy on Vercel.
+
+Note: Vercel Blob files are uploaded with `access: "public"` (unguessable long URLs, but not
+access-controlled the way local dev files are through `/api/media/...`). For stricter privacy in
+production, Blob's private-access mode or a signed-URL approach would be the next step.
+
+ (given this build environment had no external network access)
 
 - **No hosted email** — reset/verification/invite links log to the console rather than sending mail.
   Swapping in a real provider (Resend, SMTP, etc.) means replacing the `console.log(...)` calls in
