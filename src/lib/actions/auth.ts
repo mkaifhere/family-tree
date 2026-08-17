@@ -65,7 +65,7 @@ export async function loginAction(_prev: ActionResult, formData: FormData): Prom
   }
 
   await createSession(user.id);
-  redirect("/dashboard");
+  redirect("/families");
 }
 
 export async function logoutAction() {
